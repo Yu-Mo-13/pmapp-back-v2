@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Helpers\ApiResponseFormatter;
 use App\Http\Controllers\Controller;
+use App\Http\Enums\Role\RoleEnum;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use App\Services\SupabaseAuthService;
@@ -37,6 +38,10 @@ class LoginController extends Controller
             return ApiResponseFormatter::unprocessible('ログインに失敗しました。');
         }
 
+        if ($user->role?->code !== RoleEnum::MOBILE_USER && $this->isSmartphone($request->userAgent())) {
+            return ApiResponseFormatter::unprocessible('ログインに失敗しました。');
+        }
+
         try {
             // Supabaseで認証
             $authResult = $this->supabaseAuth->signIn($email, $password);
@@ -49,5 +54,15 @@ class LoginController extends Controller
             info("Login failed for user: $email - " . $e->getMessage());
             return ApiResponseFormatter::unprocessible('ログインに失敗しました。');
         }
+    }
+
+    private function isSmartphone(?string $userAgent): bool
+    {
+        if ($userAgent === null || preg_match('/\b(?:iPad|Tablet)\b/i', $userAgent) === 1) {
+            return false;
+        }
+
+        return preg_match('/\biPhone\b/i', $userAgent) === 1
+            || (preg_match('/\bAndroid\b/i', $userAgent) === 1 && preg_match('/\bMobile\b/i', $userAgent) === 1);
     }
 }
